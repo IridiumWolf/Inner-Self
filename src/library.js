@@ -1,4 +1,4 @@
-// Your "Library" tab should look like this
+// IridiumWolf: Added change to Innerself to handle bug in context size for first two actions that chops off context when Innerself runs then
 
 /**
  * Main control panel for scenario creator convenience
@@ -68,7 +68,7 @@ globalThis.MainSettings = (class MainSettings {
     // (true or false)
     ,
     // Is AC already enabled when the adventure begins?
-    IS_AC_ENABLED_BY_DEFAULT: false
+    IS_AC_ENABLED_BY_DEFAULT: true
     // (true or false)
     ,
     }; //——————————————————————————————————————————————————————————————————————————————
@@ -90,7 +90,7 @@ globalThis.MainSettings = (class MainSettings {
     // (true or false)
     ,
     // Minimum number of turns in between automatic card generation events?
-    DEFAULT_CARD_CREATION_COOLDOWN: 40
+    DEFAULT_CARD_CREATION_COOLDOWN: 9999
     // (0 to 9999)
     ,
     // Use a bulleted list format for newly generated card entries?
@@ -98,7 +98,7 @@ globalThis.MainSettings = (class MainSettings {
     // (true or false)
     ,
     // Maximum allowed length for newly generated story card entries?
-    DEFAULT_GENERATED_ENTRY_LIMIT: 600
+    DEFAULT_GENERATED_ENTRY_LIMIT: 450
     // (200 to 2000)
     ,
     // Do newly generated cards have memory updates enabled by default?
@@ -106,7 +106,7 @@ globalThis.MainSettings = (class MainSettings {
     // (true or false)
     ,
     // Default character limit before the card's memory bank is summarized?
-    DEFAULT_NEW_CARDS_MEMORY_LIMIT: 3200
+    DEFAULT_NEW_CARDS_MEMORY_LIMIT: 2750
     // (1750 to 9900)
     ,
     // Approximately how much shorter should recently compressed memories be? (ratio = 10 * old / new)
@@ -181,7 +181,7 @@ globalThis.MainSettings = (class MainSettings {
     ) // (mimic this comma-list "text" format)
     ,
     // Default story card "type" used by Auto-Cards? (does not matter)
-    DEFAULT_CARD_TYPE: "class"
+    DEFAULT_CARD_TYPE: "Autocard"
     // ("text")
     ,
     // Should titles mentioned in the "opening" plot component be banned from future card generation by default?
@@ -300,6 +300,23 @@ function InnerSelf(hook) {
         globalThis.text ||= " ";
         return;
     }
+
+    // IridiumWolf: Changed InnerSelf to run only after MIN_ACTION_COUNT_TO_START
+    const MIN_ACTION_COUNT_TO_START = 3;
+    if (
+        (info === null)
+        || (typeof info.actionCount !== "number")
+        || (info.actionCount < MIN_ACTION_COUNT_TO_START)
+    ) {
+        // only enable InnerSelf after the first 3 actions
+        log("skipping - not running on first actions");
+        globalThis.text ||= " ";
+        globalThis.stop ??= false;
+        return;
+    } else {
+        log("running Innerself");
+    }
+
     /**
      * Recursively merges source object into target object
      * Only copies properties that are undefined in target
@@ -544,7 +561,7 @@ function InnerSelf(hook) {
          * @type {Object}
          */
         const template = {
-            type: "class",
+            type: "Script Config",
             title: "Configure \nInner Self",
             // The config card entry contains the main settings
             entry: [
@@ -2358,11 +2375,11 @@ I hope you will have lots of fun!
      * @returns {string} Cleaned thought string
      */
     const simplify = (str = "") => {
-        str = (str
+        return str
             // Remove markdown-style formatting
             .replace(/[#*~•·∙⋅]+/g, "")
             // Normalize whitespace
-            .replace(/  +/g, " ")
+            .replace(/ +/g, " ")
             .replace(/ ?\n ?/g, "\n")
             // Standardize ellipsis
             .replaceAll("…", "...")
@@ -2370,13 +2387,7 @@ I hope you will have lots of fun!
             .replace(/([sS])(['‘’‛])[sS]/g, (_, s, q) => `${s}${q}`)
             // Normalize dashes
             .replace(/[–−‒]/g, "-")
-            .replace(/(?<=\S) [-—] (?=\S)/g, "—")
-        )
-        // Convert one lone em-dash to a semicolon if appropriate
-        return (
-            ((str.match(/—/g) || []).length === 1)
-            && !str.includes(";") && !str.endsWith("—") && !str.startsWith("—")
-        ) ? str.replace("—", "; ") : str;
+            .replace(/(?<=\S) [-—] (?=\S)/g, "—");
     };
     // Trim IS.agent name before emptiness check
     if (((IS.agent = IS.agent.trim()) === "") && (blocks.length === 0)) {
@@ -2833,7 +2844,7 @@ function AutoCards(inHook, inText, inStop) {
     // (true or false)
     ,
     // Default character limit before the card's memory bank is summarized?
-    DEFAULT_NEW_CARDS_MEMORY_LIMIT: 3200
+    DEFAULT_NEW_CARDS_MEMORY_LIMIT: 2750
     // (1750 to 9900)
     ,
     // Approximately how much shorter should recently compressed memories be? (ratio = 10 * old / new)
@@ -2908,7 +2919,7 @@ function AutoCards(inHook, inText, inStop) {
     ) // (mimic this comma-list "text" format)
     ,
     // Default story card "type" used by Auto-Cards? (does not matter)
-    DEFAULT_CARD_TYPE: "class"
+    DEFAULT_CARD_TYPE: "Autocard"
     // ("text")
     ,
     // Should titles mentioned in the "opening" plot component be banned from future card generation by default?
@@ -4414,7 +4425,7 @@ function AutoCards(inHook, inText, inStop) {
             const collections = O.f(args.map(({name, entry, description, singleton, position}) => {
                 const collection = {
                     template: O.f({
-                        type: AC.config.defaultCardType,
+                        type: "Script Config", // IridiumWolf: script-owned cards keep their own type
                         title: name,
                         keys: name,
                         entry,
@@ -6176,7 +6187,7 @@ function AutoCards(inHook, inText, inStop) {
         function getConfigureCardTemplate() {
             const names = getControlVariants().configure;
             return O.f({
-                type: AC.config.defaultCardType,
+                type: "Script Config", // IridiumWolf: script-owned cards keep their own type
                 title: names.title,
                 keys: names.keys,
                 entry: getConfigureCardEntry(),
@@ -6282,7 +6293,7 @@ function AutoCards(inHook, inText, inStop) {
         function getEnableCardTemplate() {
             const names = getControlVariants().enable;
             return O.f({
-                type: AC.config.defaultCardType,
+                type: "Script Config", // IridiumWolf: script-owned cards keep their own type
                 title: names.title,
                 keys: names.keys,
                 entry: prose(
@@ -6458,7 +6469,7 @@ function AutoCards(inHook, inText, inStop) {
                 // Companies
                 "google", "microsoft", "apple", "amazon", "facebook", "tesla", "ibm", "intel", "samsung", "sony", "coca-cola", "nike", "ford", "chevy", "pontiac", "chrysler", "volkswagen", "lambo", "lamborghini", "ferrari", "pizza hut", "taco bell", "ai dungeon", "openai", "mcdonald", "mcdonalds", "kfc", "burger king", "disney",
                 // Nationalities & languages
-                "english", "french", "spanish", "german", "italian", "russian", "chinese", "japanese", "korean", "arabic", "portuguese", "hindi", "american", "canadian", "mexican", "brazilian", "indian", "australian", "egyptian", "greek", "swedish", "norwegian", "danish", "dutch", "turkish", "iranian", "ukraine", "asian", "british", "european", "polish", "thai", "vietnamese", "filipino", "malaysian", "indonesian", "finnish", "estonian", "latvian", "lithuanian", "czech", "slovak", "hungarian", "romanian", "bulgarian", "serbian", "croatian", "bosnian", "slovenian", "albanian", "georgian", "armenian", "azerbaijani", "kazakh", "uzbek", "mongolian", "hebrew", "persian", "pashto", "urdu", "bengali", "tamil", "telugu", "marathi", "gujarati", "swahili", "zulu", "xhosa", "african", "north african", "south african", "north american", "south american", "central american", "colombian", "argentinian", "chilean", "peruvian", "venezuelan", "ecuadorian", "bolivian", "paraguayan", "uruguayan", "cuban", "dominican", "arabian", "roman", "haitian", "puerto rican", "moroccan", "algerian", "tunisian", "saudi", "emirati", "qatarian", "bahraini", "omani", "yemeni", "syrian", "lebanese", "iraqi", "afghan", "pakistani", "sri lankan", "burmese", "laotian", "cambodian", "hawaiian", "victorian",
+                "english", "french", "spanish", "german", "italian", "russian", "chinese", "japanese", "korean", "arabic", "portuguese", "hindi", "american", "canadian", "mexican", "brazilian", "indian", "australian", "egyptian", "greek", "swedish", "norwegian", "danish", "dutch", "turkish", "iranian", "ukraine", "asian", "british", "european", "polish", "thai", "vietnamese", "filipino", "malaysian", "indonesian", "finnish", "estonian", "latvian", "lithuanian", "czech", "slovak", "hungarian", "romanian", "bulgarian", "serbian", "croatian", "bosnian", "slovenian", "albanian", "georgian", "armenian", "azerbaijani", "kazakh", "uzbek", "mongolian", "hebrew", "pashto", "urdu", "bengali", "tamil", "telugu", "marathi", "gujarati", "swahili", "zulu", "xhosa", "african", "north african", "south african", "north american", "south american", "central american", "colombian", "argentinian", "chilean", "peruvian", "venezuelan", "ecuadorian", "bolivian", "paraguayan", "uruguayan", "cuban", "dominican", "arabian", "roman", "haitian", "puerto rican", "moroccan", "algerian", "tunisian", "saudi", "emirati", "qatarian", "bahraini", "omani", "yemeni", "syrian", "lebanese", "iraqi", "afghan", "pakistani", "sri lankan", "burmese", "laotian", "cambodian", "hawaiian", "victorian",
                 // Fantasy stuff
                 "elf", "elves", "elven", "dwarf", "dwarves", "dwarven", "human", "man", "men", "mankind", "humanity",
                 // IPs
@@ -6954,7 +6965,7 @@ function AutoCards(inHook, inText, inStop) {
             const debugCardName = "Debug Log";
             banTitle(debugCardName);
             const card = getSingletonCard(true, O.f({
-                type: AC.config.defaultCardType,
+                type: "Script Config", // IridiumWolf: script-owned cards keep their own type
                 title: debugCardName,
                 keys: debugCardName,
                 entry: "The debug console log will print to the notes section below.",
@@ -7380,7 +7391,7 @@ function AutoCards(inHook, inText, inStop) {
         return boundInteger(200, entryLimit, 2000, 600);
     }
     function validateMemoryLimit(memoryLimit) {
-        return boundInteger(1750, memoryLimit, 9900, 3200);
+        return boundInteger(1750, memoryLimit, 9900, 2750);
     }
     function validateMemCompRatio(memCompressRatio) {
         return boundInteger(20, memCompressRatio, 1250, 25);
@@ -7480,7 +7491,7 @@ function AutoCards(inHook, inText, inStop) {
                 "Summarize below:"
             ), "string"),
             // All cards constructed by AC will inherit this type by default
-            defaultCardType: check(S.DEFAULT_CARD_TYPE, "class", "string")
+            defaultCardType: check(S.DEFAULT_CARD_TYPE, "Autocard", "string")
         });
     }
     function getDefaultConfigBans() {
@@ -8730,7 +8741,7 @@ function AutoCards(inHook, inText, inStop) {
         }
         function setData(primaryVariant, secondaryVariant) {
             const dataCardTemplate = O.f({
-                type: AC.config.defaultCardType,
+                type: "Script Config", // IridiumWolf: script-owned cards keep their own type
                 title: primaryVariant.title,
                 keys: primaryVariant.keys,
                 entry: (function() {
